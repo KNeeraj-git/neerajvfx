@@ -33,9 +33,9 @@ class AdminManager {
     }
 
     async init() {
-        await dataManager.loadProjects();
+        await dataManager.loadProjects({ useLocal: true });
         this.bindMenu();
-        this.loadPage("Admin/dashboard.html");
+        this.loadPage("admin/dashboard.html");
     }
 
     bindMenu() {
@@ -44,17 +44,17 @@ class AdminManager {
                 this.setActiveMenu(button);
                 const page = button.textContent.trim();
                 switch (page) {
-                    case "Dashboard": this.loadPage("Admin/dashboard.html"); break;
+                    case "Dashboard": this.loadPage("admin/dashboard.html"); break;
                     case "Add Project": 
                         this.editingProjectId = null;
-                        this.loadPage("Admin/add-project.html"); 
+                        this.loadPage("admin/add-project.html"); 
                         break;
                     case "All Projects":
                         this.searchTerm = "";
-                        this.loadPage("Admin/all-projects.html");
+                        this.loadPage("admin/all-projects.html");
                         break;
-                    case "Import / Export": this.loadPage("Admin/import-export.html"); break;
-                    case "Settings": this.loadPage("Admin/settings.html"); break;
+                    case "Import / Export": this.loadPage("admin/import-export.html"); break;
+                    case "Settings": this.loadPage("admin/settings.html"); break;
                 }
             });
         });
@@ -68,6 +68,7 @@ class AdminManager {
     async loadPage(file) {
         try {
             const response = await fetch(file);
+            if (!response.ok) throw new Error(`HTTP ${response.status} for ${file}`);
             const html = await response.text();
             this.content.innerHTML = html;
             this.currentPage = file;
@@ -82,8 +83,8 @@ class AdminManager {
         if (this.currentPage.includes("add-project")) {
             this.slugManuallyEdited = false;
             
-            // Reset state
-            this.thumbSourceType = "upload";
+            // Reset state (thumbnail sirf URL se aata hai — R2 / CDN link)
+            this.thumbSourceType = "url";
             this.thumbFile = null;
             this.isThumbValid = false;
             this.currentThumbUrl = "";
@@ -196,7 +197,7 @@ class AdminManager {
             else this.clearPreview();
         });
 
-        fileInput.addEventListener("change", (e) => {
+        if (fileInput) fileInput.addEventListener("change", (e) => {
             const file = e.target.files[0];
             if (file) {
                 this.thumbFile = file;
@@ -381,7 +382,7 @@ class AdminManager {
             }
 
             this.setActiveMenu(this.menuButtons[0]);
-            this.loadPage("Admin/dashboard.html");
+            this.loadPage("admin/dashboard.html");
         };
     }
 
@@ -492,7 +493,7 @@ class AdminManager {
         container.querySelectorAll(".edit-project-btn").forEach(btn => {
             btn.addEventListener("click", () => {
                 this.editingProjectId = btn.dataset.id;
-                this.loadPage("Admin/add-project.html");
+                this.loadPage("admin/add-project.html");
             });
         });
     }
@@ -503,6 +504,23 @@ class AdminManager {
         const fileInput = document.getElementById("import-file");
 
         if (exportBtn) exportBtn.onclick = () => dataManager.exportJSON();
+
+        const resetBtn = document.getElementById("reset-from-file-btn");
+        if (resetBtn) {
+            resetBtn.onclick = async () => {
+                if (!confirm("Admin ki saved editing hata kar live data/projects.json se dobara load karein? Jo changes export nahi kiye, wo chale jaayenge.")) return;
+                try {
+                    await dataManager.resetFromFile();
+                    alert("Live projects.json se data load ho gaya.");
+                    this.loadPage("admin/dashboard.html");
+                    const dashboardBtn = [...this.menuButtons].find(btn => btn.textContent.trim() === "Dashboard");
+                    if (dashboardBtn) this.setActiveMenu(dashboardBtn);
+                } catch (err) {
+                    console.error(err);
+                    alert("projects.json load nahi ho payi. Internet / file check karo.");
+                }
+            };
+        }
         
         if (importBtn) {
             importBtn.onclick = () => {
@@ -514,7 +532,7 @@ class AdminManager {
                 reader.onload = (e) => {
                     if (dataManager.importJSON(e.target.result)) {
                         alert("Import successful. Dashboard updated.");
-                        this.loadPage("Admin/dashboard.html");
+                        this.loadPage("admin/dashboard.html");
                         const dashboardBtn = [...this.menuButtons].find(btn => btn.textContent.trim() === "Dashboard");
                         if(dashboardBtn) this.setActiveMenu(dashboardBtn);
                     } else alert("Invalid JSON file.");

@@ -72,7 +72,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (showreelProj && showreelProj.video && Object.keys(showreelProj.video.sources).length > 0) {
             Player.init(playerEl, {
-                poster: showreelProj.thumbnail || "assets/thumbnails/comingsoon.webp",
+                poster: showreelProj.thumbnail || "assets/thumbnails/comingsoon.svg",
                 type: showreelProj.video.type,
                 sources: showreelProj.video.sources
             });
@@ -732,6 +732,15 @@ const Player = {
         document.addEventListener("keydown", (e) => {
             const tag = document.activeElement.tagName.toLowerCase();
             if (tag === "input" || tag === "textarea") return;
+
+            // Shortcuts sirf tab, jab player screen par dikh raha ho —
+            // warna Space / Arrow keys se page normal scroll hona chahiye
+            const isFullscreenNow = document.fullscreenElement === wrapper || wrapper.classList.contains("ios-fullscreen");
+            if (!isFullscreenNow) {
+                const r = wrapper.getBoundingClientRect();
+                const visible = r.bottom > 0 && r.top < window.innerHeight;
+                if (!visible) return;
+            }
 
             switch (e.code) {
                 case "Space":

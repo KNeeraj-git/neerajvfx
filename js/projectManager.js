@@ -66,7 +66,7 @@ class ProjectManager {
         }
 
         const videoConfig = {
-            poster: this.project.thumbnail || "assets/thumbnails/comingsoon.webp",
+            poster: this.project.thumbnail || "assets/thumbnails/comingsoon.svg",
             sources: this.project.video?.sources || {},
             type: this.project.video?.type || "mp4"
         };
@@ -118,7 +118,7 @@ class ProjectManager {
             html += `
             <a href="project.html?slug=${safeSlug}" class="related-item">
                 <div class="related-thumb">
-                    <img src="${p.thumbnail || 'assets/thumbnails/comingsoon.webp'}" alt="${p.title}" onerror="this.onerror=null; this.src='assets/thumbnails/comingsoon.webp';">
+                    <img src="${p.thumbnail || 'assets/thumbnails/comingsoon.svg'}" alt="${p.title}" onerror="this.onerror=null; this.src='assets/thumbnails/comingsoon.svg';">
                 </div>
                 <div class="related-info">
                     <h4>${p.title}</h4>

@@ -17,7 +17,7 @@ export async function onRequestGet(context) {
         xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`;
 
         // 3. Add Static Pages (Home, Works, About)
-        const staticPages = ['', '/works', '/about'];
+        const staticPages = ['/', '/works', '/about'];
         for (const page of staticPages) {
             xml += `  <url>\n`;
             xml += `    <loc>${baseUrl}${page}</loc>\n`;
@@ -33,7 +33,8 @@ export async function onRequestGet(context) {
                 const projDate = project.date ? project.date : today;
                 
                 xml += `  <url>\n`;
-                xml += `    <loc>${baseUrl}/project.html?slug=${project.slug}</loc>\n`;
+                // /project (bina .html) — yahi canonical URL hai, redirect nahi hota
+                xml += `    <loc>${baseUrl}/project?slug=${encodeURIComponent(project.slug)}</loc>\n`;
                 xml += `    <lastmod>${projDate}</lastmod>\n`;
                 xml += `  </url>\n`;
             }

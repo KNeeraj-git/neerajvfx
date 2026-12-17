@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <rect width="1280" height="720" fill="#111111"/>
+  <rect x="1" y="1" width="1278" height="718" fill="none" stroke="#222222" stroke-width="2"/>
+  <circle cx="640" cy="320" r="56" fill="none" stroke="#e50914" stroke-width="4"/>
+  <path d="M624 292 L668 320 L624 348 Z" fill="#e50914"/>
+  <text x="640" y="440" font-family="Arial, sans-serif" font-size="40" font-weight="700" letter-spacing="6" fill="#f5f5f5" text-anchor="middle">NEERAJ VFX</text>
+  <text x="640" y="490" font-family="Arial, sans-serif" font-size="24" letter-spacing="4" fill="#a0a0a0" text-anchor="middle">THUMBNAIL COMING SOON</text>
+</svg>

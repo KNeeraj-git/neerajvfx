@@ -59,7 +59,7 @@ class WorksManager {
             card.innerHTML = `
                 <div class="work-thumb">
                     ${featuredBadge}
-                    <img src="${project.thumbnail}" alt="${project.title || 'VFX Project'}" onerror="this.onerror=null; this.src='assets/thumbnails/comingsoon.webp';">
+                    <img src="${project.thumbnail}" alt="${project.title || 'VFX Project'}" onerror="this.onerror=null; this.src='assets/thumbnails/comingsoon.svg';">
                     <div class="play-icon">
                         <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" style="margin-left: 2px;">
                             <path d="M8 5v14l11-7z"/>

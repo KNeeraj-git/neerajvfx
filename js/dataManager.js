@@ -10,29 +10,47 @@ class DataManager {
         this.storageKey = "neerajvfx_cms_projects";
     }
 
-    async loadProjects() {
+    /* Public pages (Home / Works / Project) hamesha live projects.json padhte hain,
+       taaki naya push kiya hua project har visitor ko turant dikhe.
+       Sirf Admin panel localStorage use karta hai (wahan aapki editing save hoti hai):
+       dataManager.loadProjects({ useLocal: true }) */
+    async loadProjects({ useLocal = false } = {}) {
 
-        const saved = localStorage.getItem(this.storageKey);
-
-        if (saved) {
-            try {
-                this.projects = JSON.parse(saved);
-                return this.projects;
-            } catch (error) {
-                console.error("Corrupt local data, loading from file instead:", error);
+        if (useLocal) {
+            const saved = localStorage.getItem(this.storageKey);
+            if (saved) {
+                try {
+                    this.projects = JSON.parse(saved);
+                    return this.projects;
+                } catch (error) {
+                    console.error("Corrupt local data, loading from file instead:", error);
+                }
             }
         }
 
         try {
-            const response = await fetch(CMS_CONFIG.paths.projects);
-            const data = await response.json();
-            this.projects = data.projects || [];
-            this.saveToLocal();
+            this.projects = await this.fetchProjectsFile();
+            if (useLocal) this.saveToLocal();
         } catch (error) {
             console.error("Failed to load projects.json:", error);
             this.projects = [];
         }
 
+        return this.projects;
+    }
+
+    /* projects.json ko server se fresh laata hai (browser ki purani copy nahi) */
+    async fetchProjectsFile() {
+        const response = await fetch(CMS_CONFIG.paths.projects, { cache: "no-cache" });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const data = await response.json();
+        return data.projects || [];
+    }
+
+    /* Admin: localStorage ki editing hata kar live projects.json se dobara load karo */
+    async resetFromFile() {
+        this.projects = await this.fetchProjectsFile();
+        this.saveToLocal();
         return this.projects;
     }
 
