@@ -11,6 +11,10 @@ const CMS_CONFIG = {
 
     paths: {
 
+        // Live data (Cloudflare se, sirf published projects)
+        api: "/api/projects",
+
+        // Backup / local fallback file
         projects: "data/projects.json",
 
         schema: "data/projects.schema.json"

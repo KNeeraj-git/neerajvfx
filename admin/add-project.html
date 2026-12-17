@@ -67,23 +67,36 @@
         <button type="button" id="save-project" class="publish-btn" style="margin-top: 10px;">Save Project</button>
     </div>
 
-    <!-- RIGHT COLUMN: Thumbnail Upload UI -->
+    <!-- RIGHT COLUMN: Upload Storage + Thumbnail -->
     <div class="form-right">
+        <div class="form-group storage-box">
+            <label>Upload Storage (R2 Account)</label>
+            <select id="storage-account"></select>
+            <small id="storage-note" class="storage-note"></small>
+        </div>
+
         <div class="form-group">
             <label>Thumbnail Cover</label>
-            
+
             <div class="thumb-preview-box">
                 <span class="thumb-placeholder-text" id="thumb-placeholder">No Image Preview</span>
-                <img id="thumb-preview-img" src="" alt="Thumbnail Preview">
+                <img id="thumb-preview-img" alt="Thumbnail Preview">
             </div>
 
             <div class="thumb-tabs">
-                <button type="button" class="thumb-tab active" data-target="url">Image URL</button>
+                <button type="button" class="thumb-tab active" data-target="upload">Upload Image</button>
+                <button type="button" class="thumb-tab" data-target="url">Image URL</button>
             </div>
 
-            <div id="thumb-panel-url" class="thumb-panel active">
+            <div id="thumb-panel-upload" class="thumb-panel active">
+                <input type="file" id="thumbnail-file" accept="image/*" class="file-input">
+                <small>Image chuno — ye upar chune gaye R2 account mein upload hogi aur link apne aap "Image URL" mein aa jayega.</small>
+                <div class="upload-status" id="thumb-upload-status"></div>
+            </div>
+
+            <div id="thumb-panel-url" class="thumb-panel">
                 <input type="url" id="thumbnail-url" placeholder="https://pub-....r2.dev/.../thumbnail.webp">
-                <small>Thumbnail image ko pehle R2 par upload karo, phir uska direct link yahan paste karo.</small>
+                <small>Ya kisi bhi public image ka direct link yahan paste karo.</small>
             </div>
         </div>
     </div>

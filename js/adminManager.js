@@ -1,7 +1,11 @@
 /*
 ====================================
 Neeraj VFX CMS
-Admin Manager v7.1 (Home Showreel Icon Update)
+Admin Manager v8.0 (Secure Server Admin + Multi-Account R2 Upload)
+------------------------------------
+- Login: Cloudflare Access (server har request verify karta hai)
+- Save: seedha Cloudflare par — turant live (export/push ki zarurat nahi)
+- Upload: thumbnail / MP4 / HLS folder → chuna hua content account (R2)
 ====================================
 */
 
@@ -14,18 +18,19 @@ class AdminManager {
         this.editingProjectId = null;
         this.slugManuallyEdited = false;
         this.searchTerm = "";
+        this.me = null;
+        this.uploading = 0;
 
         // Thumbnail State Management
-        this.thumbSourceType = "upload";
-        this.thumbFile = null;
+        this.thumbSourceType = "url";
         this.isThumbValid = false;
         this.currentThumbUrl = "";
 
         // Predefined VFX Industry Tags
         this.availableTags = [
-            "CGI Compositing", "Compositing", "Paint & Prep", "Rotoscoping", 
-            "Matchmove", "Camera Tracking", "Object Tracking", "Keying", 
-            "Set Extension", "Look Development", "FX Integration", "3D Integration", 
+            "CGI Compositing", "Compositing", "Paint & Prep", "Rotoscoping",
+            "Matchmove", "Camera Tracking", "Object Tracking", "Keying",
+            "Set Extension", "Look Development", "FX Integration", "3D Integration",
             "Projection", "Environment Extension", "Beauty Work"
         ];
 
@@ -33,21 +38,79 @@ class AdminManager {
     }
 
     async init() {
-        await dataManager.loadProjects({ useLocal: true });
         this.bindMenu();
+
+        try {
+            this.me = await dataManager.adminRequest("/api/admin/me");
+            await dataManager.loadAdminProjects();
+        } catch (err) {
+            this.showGate(err);
+            return;
+        }
+
+        this.renderUserBox();
+
+        window.addEventListener("beforeunload", (e) => {
+            if (this.uploading > 0) {
+                e.preventDefault();
+                e.returnValue = "";
+            }
+        });
+
         this.loadPage("admin/dashboard.html");
+    }
+
+    /* Login / setup problem ho toh admin band, sirf message */
+    showGate(err) {
+        this.menuButtons.forEach(btn => { btn.disabled = true; btn.style.opacity = "0.4"; });
+
+        let title = "Admin Not Available";
+        let message = "Server se connect nahi ho paya. Internet check karke page reload karo.";
+
+        if (err && (err.status === 401)) {
+            title = "Login Required";
+            message = "Aapka login expire ho gaya hai. Page reload karke dobara login karo.";
+        } else if (err && err.status === 403) {
+            title = "Access Denied";
+            message = "Is account ko admin access nahi hai.";
+        } else if (err && err.code === "security_not_configured") {
+            title = "Security Setup Pending";
+            message = "Admin security (Cloudflare Access) ka setup abhi poora nahi hua hai. Setup guide follow karo.";
+        } else if (err && (err.status === 404 || err.status === 405 || err.status === 501)) {
+            title = "Server Required";
+            message = "Admin panel ko Cloudflare server chahiye. Live site par ya local test server (wrangler) se kholo.";
+        }
+
+        this.content.innerHTML = `
+            <div class="page-header"><h1>${title}</h1></div>
+            <div class="card"><p>${message}</p>
+            <br><button class="publish-btn" onclick="location.reload()">Reload</button></div>`;
+    }
+
+    renderUserBox() {
+        const box = document.getElementById("admin-user");
+        if (!box || !this.me) return;
+        const devBadge = this.me.devMode ? `<div class="admin-user-badge">LOCAL TEST MODE</div>` : "";
+        const logout = this.me.devMode ? "" : `<a class="admin-logout" href="/cdn-cgi/access/logout">Logout</a>`;
+        box.innerHTML = `
+            ${devBadge}
+            <div class="admin-user-label">Logged in as</div>
+            <div class="admin-user-email"></div>
+            ${logout}`;
+        box.querySelector(".admin-user-email").textContent = this.me.email;
     }
 
     bindMenu() {
         this.menuButtons.forEach((button) => {
             button.addEventListener("click", () => {
+                if (button.disabled) return;
                 this.setActiveMenu(button);
                 const page = button.textContent.trim();
                 switch (page) {
                     case "Dashboard": this.loadPage("admin/dashboard.html"); break;
-                    case "Add Project": 
+                    case "Add Project":
                         this.editingProjectId = null;
-                        this.loadPage("admin/add-project.html"); 
+                        this.loadPage("admin/add-project.html");
                         break;
                     case "All Projects":
                         this.searchTerm = "";
@@ -65,9 +128,16 @@ class AdminManager {
         if (activeButton) activeButton.classList.add("active");
     }
 
+    goToDashboard() {
+        const dashboardBtn = [...this.menuButtons].find(btn => btn.textContent.trim() === "Dashboard");
+        this.setActiveMenu(dashboardBtn);
+        this.loadPage("admin/dashboard.html");
+    }
+
     async loadPage(file) {
+        if (this.uploading > 0 && !confirm("Upload abhi chal raha hai. Page badalne se upload ruk jayega. Continue?")) return;
         try {
-            const response = await fetch(file);
+            const response = await fetch(file, { cache: "no-cache" });
             if (!response.ok) throw new Error(`HTTP ${response.status} for ${file}`);
             const html = await response.text();
             this.content.innerHTML = html;
@@ -82,15 +152,15 @@ class AdminManager {
     afterPageLoad() {
         if (this.currentPage.includes("add-project")) {
             this.slugManuallyEdited = false;
-            
-            // Reset state (thumbnail sirf URL se aata hai — R2 / CDN link)
+
+            // Reset state
             this.thumbSourceType = "url";
-            this.thumbFile = null;
             this.isThumbValid = false;
             this.currentThumbUrl = "";
 
+            this.setupStorageSelect();
             this.setupSlugAutoGenerate();
-            this.setupTagsSystem(); 
+            this.setupTagsSystem();
             this.setupThumbnailUI();
             this.setupVideoFields();
             this.setupSaveProject();
@@ -108,6 +178,10 @@ class AdminManager {
         }
         if (this.currentPage.includes("import-export")) {
             this.setupImportExport();
+            this.renderBackups();
+        }
+        if (this.currentPage.includes("settings")) {
+            this.renderSettings();
         }
     }
 
@@ -135,14 +209,14 @@ class AdminManager {
         if (!container) return;
 
         container.innerHTML = "";
-        
+
         this.availableTags.forEach(tag => {
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = "tag-btn";
             btn.textContent = tag;
             btn.dataset.tag = tag;
-            
+
             if (selectedTags.includes(tag)) {
                 btn.classList.add("active");
             }
@@ -158,9 +232,39 @@ class AdminManager {
     getSelectedTags() {
         const container = document.getElementById("tags-container");
         if (!container) return [];
-        
+
         const activeBtns = container.querySelectorAll(".tag-btn.active");
         return Array.from(activeBtns).map(btn => btn.dataset.tag);
+    }
+
+    /* ---------- STORAGE ACCOUNT (kahan upload karna hai) ---------- */
+    readyStorageAccounts() {
+        return (this.me && this.me.storage ? this.me.storage : []).filter(a => a.ready);
+    }
+
+    setupStorageSelect() {
+        const select = document.getElementById("storage-account");
+        const note = document.getElementById("storage-note");
+        const accounts = this.readyStorageAccounts();
+        if (!select) return;
+
+        if (accounts.length === 0) {
+            select.innerHTML = `<option value="">— Upload setup baaki hai —</option>`;
+            select.disabled = true;
+            if (note) note.textContent = "Abhi upload band hai. Link paste karke project bana sakte ho. (Settings page par status dekho.)";
+            return;
+        }
+
+        const saved = localStorage.getItem("neerajvfx_admin_storage");
+        select.innerHTML = accounts.map(a => `<option value="${a.id}">${a.label} (${a.bucket})</option>`).join("");
+        if (saved && accounts.some(a => a.id === saved)) select.value = saved;
+        select.addEventListener("change", () => localStorage.setItem("neerajvfx_admin_storage", select.value));
+        if (note) note.textContent = "Thumbnail aur video isi account ki R2 bucket mein upload honge.";
+    }
+
+    selectedStorageAccount() {
+        const select = document.getElementById("storage-account");
+        return select && !select.disabled ? select.value : "";
     }
 
     /* ---------- THUMBNAIL UI & LOGIC ---------- */
@@ -169,25 +273,15 @@ class AdminManager {
         const panels = document.querySelectorAll(".thumb-panel");
         const fileInput = document.getElementById("thumbnail-file");
         const urlInput = document.getElementById("thumbnail-url");
+        const status = document.getElementById("thumb-upload-status");
 
         tabs.forEach(tab => {
             tab.addEventListener("click", () => {
                 tabs.forEach(t => t.classList.remove("active"));
                 panels.forEach(p => p.classList.remove("active"));
-                
                 tab.classList.add("active");
                 this.thumbSourceType = tab.dataset.target;
                 document.getElementById(`thumb-panel-${this.thumbSourceType}`).classList.add("active");
-                
-                if (this.thumbSourceType === "upload" && this.thumbFile) {
-                    this.loadImagePreview(URL.createObjectURL(this.thumbFile));
-                } else if (this.thumbSourceType === "url" && urlInput.value.trim()) {
-                    this.loadImagePreview(urlInput.value.trim());
-                } else if (this.currentThumbUrl && this.editingProjectId) {
-                    this.loadImagePreview(this.currentThumbUrl); 
-                } else {
-                    this.clearPreview();
-                }
             });
         });
 
@@ -197,14 +291,33 @@ class AdminManager {
             else this.clearPreview();
         });
 
-        if (fileInput) fileInput.addEventListener("change", (e) => {
+        // Upload setup nahi hai toh seedha "Image URL" tab dikhao
+        if (this.readyStorageAccounts().length === 0) {
+            const urlTab = document.querySelector('.thumb-tab[data-target="url"]');
+            if (urlTab) urlTab.click();
+        }
+
+        if (fileInput) fileInput.addEventListener("change", async (e) => {
             const file = e.target.files[0];
-            if (file) {
-                this.thumbFile = file;
-                this.loadImagePreview(URL.createObjectURL(file));
-            } else {
-                this.thumbFile = null;
-                this.clearPreview();
+            e.target.value = "";
+            if (!file) return;
+
+            const account = this.selectedStorageAccount();
+            if (!account) { alert("Upload ke liye storage account setup nahi hai. Image URL paste karo."); return; }
+            const folder = this.uploadFolder();
+            if (!folder) return;
+
+            const ext = (file.name.split(".").pop() || "webp").toLowerCase().replace(/[^a-z0-9]/g, "") || "webp";
+            const key = `${folder}/thumbnail-${Date.now()}.${ext}`;
+
+            try {
+                const urls = await this.uploadFiles(account, [{ file, key }], status);
+                const publicUrl = urls[key];
+                urlInput.value = publicUrl;
+                this.loadImagePreview(publicUrl);
+                document.querySelector('.thumb-tab[data-target="url"]').click();
+            } catch (err) {
+                this.setStatus(status, "error", "Upload fail: " + err.message);
             }
         });
     }
@@ -212,7 +325,7 @@ class AdminManager {
     loadImagePreview(url) {
         const previewImg = document.getElementById("thumb-preview-img");
         const placeholder = document.getElementById("thumb-placeholder");
-        
+
         previewImg.onload = () => {
             previewImg.style.display = "block";
             if (placeholder) placeholder.style.display = "none";
@@ -227,20 +340,11 @@ class AdminManager {
     clearPreview() {
         const previewImg = document.getElementById("thumb-preview-img");
         const placeholder = document.getElementById("thumb-placeholder");
-        
-        previewImg.src = "";
+
+        previewImg.removeAttribute("src");
         previewImg.style.display = "none";
         if (placeholder) placeholder.style.display = "block";
         this.isThumbValid = false;
-    }
-
-    async uploadFileToStorage(file) {
-        return new Promise((resolve) => {
-            setTimeout(() => {
-                const fakeCDNUrl = `https://cdn.neerajvfx.com/uploads/${Date.now()}_${file.name.replace(/\s+/g, '-')}`;
-                resolve(fakeCDNUrl);
-            }, 800);
-        });
     }
 
     /* ---------- VIDEO FIELDS ---------- */
@@ -249,30 +353,49 @@ class AdminManager {
         const container = document.getElementById("video-fields");
         if (!select || !container) return;
 
+        const canUpload = this.readyStorageAccounts().length > 0;
+        const field = (label, attrs, uploadKind) => {
+            const btn = canUpload && uploadKind
+                ? `<button type="button" class="upload-btn" data-upload="${uploadKind}">${uploadKind === "hls" ? "Upload HLS Folder" : "Upload MP4"}</button>`
+                : "";
+            return `<div class="form-group"><label>${label}</label>
+                <div class="input-with-btn"><input type="text" class="vid-input" ${attrs}>${btn}</div>
+                <div class="upload-status"></div></div>`;
+        };
+
         const render = () => {
             let html = "";
             switch (select.value) {
                 case "single-mp4":
-                    html = `<div class="form-group"><label>Video URL (.mp4)</label><input type="text" class="vid-input" placeholder="video.mp4"></div>`;
+                    html = field("Video URL (.mp4)", `placeholder="video.mp4"`, "file");
                     break;
                 case "multi-mp4":
-                    html = `
-                    <div class="form-group"><label>720p URL</label><input type="text" class="vid-input" data-quality="720p"></div>
-                    <div class="form-group"><label>1080p URL</label><input type="text" class="vid-input" data-quality="1080p"></div>
-                    <div class="form-group"><label>1440p URL</label><input type="text" class="vid-input" data-quality="1440p"></div>
-                    <div class="form-group"><label>4K URL</label><input type="text" class="vid-input" data-quality="4K"></div>`;
+                    html = field("720p URL", `data-quality="720p"`, "file")
+                         + field("1080p URL", `data-quality="1080p"`, "file")
+                         + field("1440p URL", `data-quality="1440p"`, "file")
+                         + field("4K URL", `data-quality="4K"`, "file");
                     break;
                 case "hls":
-                    html = `<div class="form-group"><label>Master Playlist (.m3u8)</label><input type="text" class="vid-input" placeholder="master.m3u8"></div>`;
+                    html = field("Master Playlist (.m3u8)", `placeholder="master.m3u8"`, "hls");
                     break;
                 case "external":
-                    html = `<div class="form-group"><label>External Video URL</label><input type="text" class="vid-input" placeholder="https://"></div>`;
+                    html = field("External Video URL", `placeholder="https://"`, null);
                     break;
             }
             container.innerHTML = html;
         };
         render();
         select.addEventListener("change", render);
+
+        container.onclick = (e) => {
+            const btn = e.target.closest(".upload-btn");
+            if (!btn) return;
+            const group = btn.closest(".form-group");
+            const input = group.querySelector(".vid-input");
+            const status = group.querySelector(".upload-status");
+            if (btn.dataset.upload === "hls") this.pickAndUploadHls(input, status);
+            else this.pickAndUploadVideo(input, status);
+        };
     }
 
     collectVideoSources(videoType) {
@@ -300,27 +423,196 @@ class AdminManager {
         }
     }
 
+    /* ---------- UPLOAD ENGINE ---------- */
+
+    /* Har project ki files uske slug wale folder mein jaati hain */
+    uploadFolder() {
+        const slugInput = document.getElementById("project-slug");
+        const slug = slugInput ? this.slugify(slugInput.value.trim()) : "";
+        if (!slug) {
+            alert("Upload se pehle Project Title / Slug bharo — files usi naam ke folder mein jaayengi.");
+            return null;
+        }
+        return slug;
+    }
+
+    safeFileName(name) {
+        const cleaned = name.normalize("NFKD").replace(/[^\w.\-]+/g, "-").replace(/-+/g, "-").replace(/^[-.]+|-+$/g, "");
+        return cleaned || "file";
+    }
+
+    contentTypeFor(file) {
+        const ext = (file.name.split(".").pop() || "").toLowerCase();
+        const map = {
+            m3u8: "application/vnd.apple.mpegurl", ts: "video/mp2t", m4s: "video/iso.segment",
+            mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm",
+            webp: "image/webp", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif",
+            vtt: "text/vtt", key: "application/octet-stream",
+        };
+        return map[ext] || file.type || "application/octet-stream";
+    }
+
+    pickFiles({ accept = "", folder = false } = {}) {
+        return new Promise((resolve) => {
+            const input = document.createElement("input");
+            input.type = "file";
+            if (accept) input.accept = accept;
+            if (folder) { input.webkitdirectory = true; input.multiple = true; }
+            input.onchange = () => resolve([...input.files]);
+            input.click();
+        });
+    }
+
+    async pickAndUploadVideo(targetInput, status) {
+        const account = this.selectedStorageAccount();
+        if (!account) { alert("Storage account select karo."); return; }
+        const folder = this.uploadFolder();
+        if (!folder) return;
+
+        const [file] = await this.pickFiles({ accept: "video/*,.mp4,.mov,.m4v,.webm" });
+        if (!file) return;
+
+        const key = `${folder}/video-${Date.now()}-${this.safeFileName(file.name)}`;
+        try {
+            const urls = await this.uploadFiles(account, [{ file, key }], status);
+            targetInput.value = urls[key];
+        } catch (err) {
+            this.setStatus(status, "error", "Upload fail: " + err.message);
+        }
+    }
+
+    async pickAndUploadHls(targetInput, status) {
+        const account = this.selectedStorageAccount();
+        if (!account) { alert("Storage account select karo."); return; }
+        const folder = this.uploadFolder();
+        if (!folder) return;
+
+        const files = (await this.pickFiles({ folder: true })).filter(f => !/(^|\/)(\.|Thumbs\.db$|desktop\.ini$)/i.test(f.webkitRelativePath || f.name));
+        if (files.length === 0) return;
+
+        // "MyFolder/720p/seg1.ts" → "720p/seg1.ts" (naam bilkul same rehte hain — playlist inhi naamon ko dhoondti hai)
+        const relPath = (f) => (f.webkitRelativePath || f.name).split("/").slice(1).join("/") || f.name;
+        const playlists = files.filter(f => f.name.toLowerCase().endsWith(".m3u8"))
+            .sort((a, b) => relPath(a).split("/").length - relPath(b).split("/").length);
+        if (playlists.length === 0) {
+            alert("Is folder mein koi .m3u8 playlist nahi mili. HLS output folder select karo (jisme master.m3u8 ho).");
+            return;
+        }
+        const master = playlists.find(f => f.name.toLowerCase() === "master.m3u8") || playlists[0];
+
+        const totalMB = files.reduce((s, f) => s + f.size, 0) / (1024 * 1024);
+        if (!confirm(`${files.length} files (${totalMB.toFixed(1)} MB) upload hongi. Playlist: ${relPath(master)}\nContinue?`)) return;
+
+        const base = `${folder}/hls-${Date.now()}`;
+        const items = files.map(file => ({ file, key: `${base}/${relPath(file)}` }));
+        try {
+            const urls = await this.uploadFiles(account, items, status);
+            targetInput.value = urls[`${base}/${relPath(master)}`];
+        } catch (err) {
+            this.setStatus(status, "error", "Upload fail: " + err.message);
+        }
+    }
+
+    setStatus(el, kind, text) {
+        if (!el) return;
+        el.className = `upload-status ${kind}`;
+        el.textContent = text;
+    }
+
+    xhrPut(url, file, contentType, onProgress) {
+        return new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open("PUT", url);
+            xhr.setRequestHeader("Content-Type", contentType);
+            xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded); };
+            xhr.onload = () => (xhr.status >= 200 && xhr.status < 300) ? resolve() : reject(new Error(`R2 HTTP ${xhr.status}`));
+            xhr.onerror = () => reject(new Error("Network / CORS error (R2 bucket ka CORS setup check karo)"));
+            xhr.send(file);
+        });
+    }
+
+    /* items: [{ file, key }] → { key: publicUrl } */
+    async uploadFiles(account, items, statusEl) {
+        this.uploading++;
+        const totalBytes = items.reduce((s, it) => s + it.file.size, 0) || 1;
+        const loaded = new Map();
+        let doneFiles = 0;
+        const show = () => {
+            const bytes = [...loaded.values()].reduce((s, v) => s + v, 0);
+            const pct = Math.min(100, Math.floor((bytes / totalBytes) * 100));
+            const filesText = items.length > 1 ? ` · ${doneFiles}/${items.length} files` : "";
+            this.setStatus(statusEl, "busy", `Uploading ${pct}%${filesText} — page band mat karna`);
+        };
+
+        try {
+            show();
+            // 1. Server se upload links lo (ek baar mein 100 tak)
+            const signed = {};
+            for (let i = 0; i < items.length; i += 100) {
+                const batch = items.slice(i, i + 100);
+                const res = await dataManager.adminRequest("/api/admin/upload-urls", {
+                    method: "POST",
+                    body: { account, files: batch.map(it => ({ key: it.key })) },
+                });
+                res.files.forEach(f => { signed[f.key] = f; });
+            }
+
+            // 2. Files seedha R2 mein bhejo (4 ek saath, fail ho toh 2 baar dobara)
+            let next = 0;
+            const worker = async () => {
+                while (next < items.length) {
+                    const it = items[next++];
+                    let attempt = 0;
+                    while (true) {
+                        try {
+                            await this.xhrPut(signed[it.key].uploadUrl, it.file, this.contentTypeFor(it.file), (b) => { loaded.set(it.key, b); show(); });
+                            break;
+                        } catch (err) {
+                            if (++attempt > 2) throw new Error(`${it.file.name}: ${err.message}`);
+                            await new Promise(r => setTimeout(r, 1500 * attempt));
+                        }
+                    }
+                    loaded.set(it.key, it.file.size);
+                    doneFiles++;
+                    show();
+                }
+            };
+            await Promise.all(Array.from({ length: Math.min(4, items.length) }, worker));
+
+            this.setStatus(statusEl, "done", `✔ Upload complete${items.length > 1 ? ` (${items.length} files)` : ""}`);
+            const out = {};
+            items.forEach(it => { out[it.key] = signed[it.key].publicUrl; });
+            return out;
+        } finally {
+            this.uploading--;
+        }
+    }
+
     /* ---------- SAVE PROJECT ---------- */
     setupSaveProject() {
         const saveBtn = document.getElementById("save-project");
         if (!saveBtn) return;
 
-        saveBtn.textContent = this.editingProjectId ? "Update Project" : "Save Project";
+        const idleText = this.editingProjectId ? "Update Project" : "Save Project";
+        saveBtn.textContent = idleText;
 
         saveBtn.onclick = async (e) => {
             e.preventDefault();
 
+            if (this.uploading > 0) { alert("Upload complete hone do, phir save karo."); return; }
+
             const title = document.getElementById("project-title").value.trim();
             const slug = document.getElementById("project-slug").value.trim();
-            const tags = this.getSelectedTags(); 
+            const tags = this.getSelectedTags();
             const overview = document.getElementById("project-overview").value.trim();
             const videoType = document.getElementById("video-type").value;
             const statusEl = document.getElementById("project-status");
             const featuredEl = document.getElementById("project-featured");
-            const showreelEl = document.getElementById("project-showreel"); // Checkbox reference
+            const showreelEl = document.getElementById("project-showreel");
 
             if (!title) { alert("Project Title is required."); return; }
             if (!slug) { alert("Project Slug is required."); return; }
+            if (!/^[a-z0-9_-]+$/i.test(slug)) { alert("Slug mein sirf a-z, 0-9 aur - use karo."); return; }
             if (tags.length === 0) { alert("Please select at least one Tag."); return; }
 
             if (dataManager.isSlugTaken(slug, this.editingProjectId)) {
@@ -329,7 +621,7 @@ class AdminManager {
             }
 
             if (!this.isThumbValid) {
-                alert("Thumbnail Image load nahi ho payi. Please check file or URL.");
+                alert("Thumbnail Image load nahi ho payi. Please upload karo ya sahi URL do.");
                 return;
             }
 
@@ -339,50 +631,43 @@ class AdminManager {
                 return;
             }
 
-            let finalThumbnailUrl = this.currentThumbUrl;
-
-            if (this.thumbSourceType === "url") {
-                finalThumbnailUrl = document.getElementById("thumbnail-url").value.trim();
-            } else if (this.thumbSourceType === "upload" && this.thumbFile) {
-                saveBtn.textContent = "Processing Image...";
-                saveBtn.disabled = true;
-                
-                try {
-                    finalThumbnailUrl = await this.uploadFileToStorage(this.thumbFile);
-                } catch (err) {
-                    alert("Upload failed! Server error.");
-                    saveBtn.disabled = false;
-                    saveBtn.textContent = this.editingProjectId ? "Update Project" : "Save Project";
-                    return;
-                }
-            }
-
-            // SMART LOGIC: Agar is project ko showreel banaya hai, to baaki sab se flag hata do
             const isHomeShowreel = showreelEl ? showreelEl.checked : false;
-            if (isHomeShowreel) {
-                dataManager.projects.forEach(p => p.isHomeShowreel = false);
-            }
 
             const project = {
                 title, slug, tags, overview,
-                thumbnail: finalThumbnailUrl, 
+                thumbnail: document.getElementById("thumbnail-url").value.trim(),
                 status: statusEl ? statusEl.value : "draft",
                 featured: featuredEl ? featuredEl.checked : false,
                 isHomeShowreel: isHomeShowreel,
                 video: { type: videoType, sources: videoSources }
             };
 
-            if (this.editingProjectId) {
-                dataManager.updateProject(this.editingProjectId, project);
-                alert("Project updated successfully.");
-                this.editingProjectId = null;
-            } else {
-                dataManager.addProject(project);
-                alert("Project saved successfully.");
+            let newList = this.editingProjectId
+                ? dataManager.withUpdatedProject(this.editingProjectId, project)
+                : dataManager.withAddedProject(project);
+
+            // Sirf ek hi Home Showreel ho sakta hai
+            if (isHomeShowreel) {
+                const targetId = this.editingProjectId || newList[newList.length - 1].id;
+                newList = newList.map(p => p.id === targetId ? p : { ...p, isHomeShowreel: false });
             }
 
-            this.setActiveMenu(this.menuButtons[0]);
-            this.loadPage("admin/dashboard.html");
+            saveBtn.disabled = true;
+            saveBtn.textContent = "Publishing...";
+            try {
+                await dataManager.saveToServer(newList);
+            } catch (err) {
+                alert("Save nahi hua: " + err.message);
+                saveBtn.disabled = false;
+                saveBtn.textContent = idleText;
+                return;
+            }
+
+            alert(project.status === "published"
+                ? "Project save ho gaya aur website par LIVE hai."
+                : "Project Draft mein save ho gaya (website par nahi dikhega).");
+            this.editingProjectId = null;
+            this.goToDashboard();
         };
     }
 
@@ -414,10 +699,10 @@ class AdminManager {
         if (project.thumbnail) {
             this.currentThumbUrl = project.thumbnail;
             const urlTab = document.querySelector('.thumb-tab[data-target="url"]');
-            if(urlTab) urlTab.click(); 
-            
+            if (urlTab) urlTab.click();
+
             const urlInput = document.getElementById("thumbnail-url");
-            if(urlInput) {
+            if (urlInput) {
                 urlInput.value = project.thumbnail;
                 this.loadImagePreview(project.thumbnail);
             }
@@ -431,7 +716,7 @@ class AdminManager {
         }
     }
 
-    /* ---------- DASHBOARD / LIST / SEARCH / IMPORT ---------- */
+    /* ---------- DASHBOARD / LIST / SEARCH ---------- */
     setupSearch() {
         const searchInput = document.getElementById("project-search");
         if (!searchInput) return;
@@ -462,16 +747,14 @@ class AdminManager {
 
         container.innerHTML = projects.map(project => {
             const displayTags = (project.tags && project.tags.length > 0) ? project.tags.join(', ') : (project.category || "—");
-            
-            // UI FIX: Render Home Icon if project is set as showreel
             const showreelBadge = project.isHomeShowreel ? `<span style="font-size: 1.1em; margin-left: 6px;" title="Set as Home Showreel">🏠</span>` : "";
-            
+
             return `
             <div class="card project-row">
                 <div>
                     <h3>${project.title || "(Untitled)"} ${project.featured ? "⭐" : ""} ${showreelBadge}</h3>
                     <p style="color:#e50914; font-weight:500; font-size:13px; margin-bottom:4px;">${displayTags}</p>
-                    <p><span style="color: ${project.status === 'published' ? '#4caf50' : '#ff9800'}">${project.status || "draft"}</span> · ${project.date || "—"}</p>
+                    <p><b style="font-weight:500; color: ${project.status === 'published' ? '#4caf50' : '#ff9800'}">${project.status || "draft"}</b> · ${project.date || "—"}</p>
                 </div>
                 <div class="actions">
                     <button class="publish-btn edit-project-btn" style="padding: 8px 16px; font-size: 13px;" data-id="${project.id}">Edit</button>
@@ -482,11 +765,17 @@ class AdminManager {
         }).join("");
 
         container.querySelectorAll(".delete-project-btn").forEach(btn => {
-            btn.addEventListener("click", () => {
-                if (confirm(`Delete "${btn.dataset.title}"? Yeh undo nahi ho sakta.`)) {
-                    dataManager.deleteProject(btn.dataset.id);
-                    this.renderAllProjects();
+            btn.addEventListener("click", async () => {
+                if (!confirm(`Delete "${btn.dataset.title}"? Website se turant hat jayega. (Import / Export page ke Backups se wapas la sakte ho.)`)) return;
+                btn.disabled = true;
+                try {
+                    await dataManager.saveToServer(dataManager.withoutProject(btn.dataset.id));
+                } catch (err) {
+                    alert("Delete nahi hua: " + err.message);
+                    btn.disabled = false;
+                    return;
                 }
+                this.renderAllProjects();
             });
         });
 
@@ -498,6 +787,7 @@ class AdminManager {
         });
     }
 
+    /* ---------- IMPORT / EXPORT / BACKUPS ---------- */
     setupImportExport() {
         const exportBtn = document.getElementById("export-btn");
         const importBtn = document.getElementById("import-btn");
@@ -505,51 +795,120 @@ class AdminManager {
 
         if (exportBtn) exportBtn.onclick = () => dataManager.exportJSON();
 
-        const resetBtn = document.getElementById("reset-from-file-btn");
-        if (resetBtn) {
-            resetBtn.onclick = async () => {
-                if (!confirm("Admin ki saved editing hata kar live data/projects.json se dobara load karein? Jo changes export nahi kiye, wo chale jaayenge.")) return;
-                try {
-                    await dataManager.resetFromFile();
-                    alert("Live projects.json se data load ho gaya.");
-                    this.loadPage("admin/dashboard.html");
-                    const dashboardBtn = [...this.menuButtons].find(btn => btn.textContent.trim() === "Dashboard");
-                    if (dashboardBtn) this.setActiveMenu(dashboardBtn);
-                } catch (err) {
-                    console.error(err);
-                    alert("projects.json load nahi ho payi. Internet / file check karo.");
-                }
-            };
-        }
-        
         if (importBtn) {
             importBtn.onclick = () => {
                 const file = fileInput.files[0];
                 if (!file) { alert("Pehle ek JSON file select karo."); return; }
-                if (!confirm("Import karne se aapka current data poori tarah replace ho jaayega. Continue karein?")) return;
 
                 const reader = new FileReader();
-                reader.onload = (e) => {
-                    if (dataManager.importJSON(e.target.result)) {
-                        alert("Import successful. Dashboard updated.");
-                        this.loadPage("admin/dashboard.html");
-                        const dashboardBtn = [...this.menuButtons].find(btn => btn.textContent.trim() === "Dashboard");
-                        if(dashboardBtn) this.setActiveMenu(dashboardBtn);
-                    } else alert("Invalid JSON file.");
+                reader.onload = async (e) => {
+                    let list;
+                    try {
+                        list = dataManager.parseImport(e.target.result);
+                    } catch (err) {
+                        alert("Invalid JSON file: " + err.message);
+                        return;
+                    }
+                    if (!confirm(`${list.length} projects import honge aur website ka current data replace ho jayega (turant live). Continue?`)) return;
+                    try {
+                        await dataManager.saveToServer(list);
+                    } catch (err) {
+                        alert("Import nahi hua: " + err.message);
+                        return;
+                    }
+                    alert("Import successful — website update ho gayi.");
+                    this.goToDashboard();
                 };
                 reader.readAsText(file);
             };
         }
     }
 
+    async renderBackups() {
+        const container = document.getElementById("backups-list");
+        if (!container) return;
+        container.innerHTML = `<p>Loading...</p>`;
+
+        let backups;
+        try {
+            backups = (await dataManager.adminRequest("/api/admin/backups")).backups;
+        } catch (err) {
+            container.innerHTML = `<p>Backups load nahi hue: ${err.message}</p>`;
+            return;
+        }
+        if (backups.length === 0) {
+            container.innerHTML = `<p>Abhi koi backup nahi hai. Har save ke saath purana data yahan apne aap aa jayega.</p>`;
+            return;
+        }
+
+        container.innerHTML = backups.slice(0, 50).map(b => {
+            const when = new Date(b.time).toLocaleString();
+            const count = b.count != null ? `${b.count} projects` : "";
+            return `<div class="backup-row">
+                <div><b>${when}</b> <small>${count}</small></div>
+                <button class="publish-btn restore-btn" data-key="${b.key.replace(/"/g, "&quot;")}">Restore</button>
+            </div>`;
+        }).join("");
+
+        container.querySelectorAll(".restore-btn").forEach(btn => {
+            btn.addEventListener("click", async () => {
+                if (!confirm("Is backup ko wapas live karein? Current data bhi pehle backup ho jayega.")) return;
+                btn.disabled = true;
+                try {
+                    await dataManager.adminRequest("/api/admin/backups", { method: "POST", body: { key: btn.dataset.key } });
+                    await dataManager.loadAdminProjects();
+                } catch (err) {
+                    alert("Restore nahi hua: " + err.message);
+                    btn.disabled = false;
+                    return;
+                }
+                alert("Backup restore ho gaya — website update ho gayi.");
+                this.goToDashboard();
+            });
+        });
+    }
+
+    /* ---------- SETTINGS (status) ---------- */
+    renderSettings() {
+        const box = document.getElementById("settings-status");
+        if (!box || !this.me) return;
+
+        const ok = (v) => v ? `<span class="status-ok">✔ Ready</span>` : `<span class="status-bad">✖ Setup baaki</span>`;
+        const storageRows = (this.me.storage || []).map(a => `
+            <tr>
+                <td>${a.label}</td>
+                <td>${a.bucket || "—"}</td>
+                <td>${ok(a.ready)}${a.ready ? "" : `<div class="missing">Missing: ${a.missing.join(", ")}</div>`}</td>
+            </tr>`).join("");
+
+        box.innerHTML = `
+            <div class="card">
+                <h3>Login</h3>
+                <p>Logged in as: <b class="settings-email"></b>${this.me.devMode ? " (local test mode)" : ""}</p>
+            </div>
+            <div class="card" style="margin-top:20px;">
+                <h3>Projects Data</h3>
+                <p>Cloudflare KV (PROJECTS_KV): ${ok(this.me.kvReady)}</p>
+                <p>Abhi data aa raha hai: <b>${dataManager.source === "kv" ? "Cloudflare KV (live)" : "data/projects.json file (pehli save ke baad KV)"}</b></p>
+            </div>
+            <div class="card" style="margin-top:20px;">
+                <h3>Upload Storage Accounts</h3>
+                <table class="status-table">
+                    <thead><tr><th>Account</th><th>Bucket</th><th>Status</th></tr></thead>
+                    <tbody>${storageRows}</tbody>
+                </table>
+            </div>`;
+        box.querySelector(".settings-email").textContent = this.me.email;
+    }
+
     updateDashboard() {
         if (typeof dataManager === "undefined") return;
         const projects = dataManager.getProjects();
-        
+
         let allTags = [];
         projects.forEach(p => {
             if (p.tags) allTags = allTags.concat(p.tags);
-            else if (p.category) allTags.push(p.category); 
+            else if (p.category) allTags.push(p.category);
         });
         const uniqueTags = [...new Set(allTags)];
 
@@ -563,10 +922,10 @@ class AdminManager {
         const pCount = document.getElementById("dashboard-total-projects");
         const cCountHeading = document.querySelector("#dashboard-total-categories")?.previousElementSibling;
         if(cCountHeading) cCountHeading.textContent = "Tags Used";
-        
+
         const cCount = document.getElementById("dashboard-total-categories");
         const sCount = document.getElementById("dashboard-total-sources");
-        
+
         if (pCount) pCount.textContent = projects.length;
         if (cCount) cCount.textContent = uniqueTags.length;
         if (sCount) sCount.textContent = totalSources;

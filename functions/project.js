@@ -7,8 +7,10 @@
   Note: file ka naam "project.js" hai kyunki Cloudflare /project.html ko
   /project par redirect kar deta hai — function isi route par chalta hai.
 */
+import { readProjects } from "./_lib/projects.js";
+
 export async function onRequestGet(context) {
-    const { request, next, env } = context;
+    const { request, next } = context;
     const url = new URL(request.url);
     const slug = url.searchParams.get('slug');
 
@@ -19,14 +21,11 @@ export async function onRequestGet(context) {
     if (!slug || !response.ok) return response;
 
     try {
-        // 2. projects.json padho (static files se seedha)
-        const dataUrl = new URL('/data/projects.json', request.url);
-        const dataRes = env && env.ASSETS ? await env.ASSETS.fetch(dataUrl) : await fetch(dataUrl);
-        if (!dataRes.ok) return response;
-        const data = await dataRes.json();
+        // 2. Projects data padho (KV, warna data/projects.json)
+        const { projects } = await readProjects(context);
 
         // 3. Slug ke hisaab se published project dhoondo
-        const project = (data.projects || []).find(p => p.slug === slug && p.status === 'published');
+        const project = projects.find(p => p.slug === slug && p.status === 'published');
         if (!project) return response;
 
         // 4. SEO data

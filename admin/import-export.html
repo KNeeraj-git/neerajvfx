@@ -1,23 +1,23 @@
 <div class="page-header">
     <h1>Import / Export</h1>
-    <p>Backup your data or restore from a previous backup.</p>
+    <p>Backup download karo, purana data restore karo.</p>
 </div>
 
 <div class="card" style="margin-top:30px;">
+    <h3>Backups (Automatic)</h3>
+    <p>Har save / delete se pehle purana data yahan apne aap save hota hai (180 din tak). Galti ho jaaye toh "Restore" dabao.</p>
+    <div id="backups-list" class="backups-list"></div>
+</div>
+
+<div class="card" style="margin-top:20px;">
     <h3>Export Data</h3>
-    <p>Download all your current projects as a JSON backup file. Isi file ko live website ke <code>data/projects.json</code> mein daal kar publish karo.</p>
+    <p>Saare projects ki JSON file download karo — apne computer par extra backup ke liye.</p>
     <button id="export-btn" class="publish-btn">Export JSON</button>
 </div>
 
 <div class="card" style="margin-top:20px;">
     <h3>Import Data</h3>
-    <p>Kisi purani exported JSON file se data restore karo. Yeh current data ko replace kar dega.</p>
+    <p>Kisi purani exported JSON file se data restore karo. Ye website ka current data replace kar dega (turant live).</p>
     <input type="file" id="import-file" accept=".json" style="display:block; margin-bottom:14px; color:#ccc;">
     <button id="import-btn" class="publish-btn">Import JSON</button>
-</div>
-
-<div class="card" style="margin-top:20px;">
-    <h3>Reload Live Data</h3>
-    <p>Admin ki saved editing hata kar website ki current <code>data/projects.json</code> se fresh data load karo. Jo changes export nahi kiye, wo chale jaayenge.</p>
-    <button id="reset-from-file-btn" class="publish-btn">Reload from projects.json</button>
 </div>

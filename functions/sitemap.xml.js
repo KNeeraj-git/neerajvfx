@@ -1,13 +1,12 @@
+import { readProjects } from "./_lib/projects.js";
+
 export async function onRequestGet(context) {
-    const { request } = context;
-    const url = new URL(request.url);
-    const baseUrl = `${url.protocol}//${url.hostname}`; // Automatically takes https://neerajvfx.com
+    // Hamesha main domain (canonical URLs se match)
+    const baseUrl = "https://neerajvfx.com";
 
     try {
-        // 1. Fetch live projects.json data
-        const dataUrl = new URL('/data/projects.json', request.url);
-        const dataRes = await fetch(dataUrl);
-        const data = await dataRes.json();
+        // 1. Projects data (KV, warna data/projects.json)
+        const data = { projects: (await readProjects(context)).projects };
 
         // Current date format (YYYY-MM-DD) for static pages
         const today = new Date().toISOString().split('T')[0];

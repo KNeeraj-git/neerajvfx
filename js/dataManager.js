@@ -1,63 +1,79 @@
 /* ==========================================
    Neeraj VFX CMS
-   Data Manager v3 — Final
+   Data Manager v4 — Server (Cloudflare) based
+   ------------------------------------------
+   Public pages : /api/projects (sirf published)  → fallback data/projects.json
+   Admin panel  : /api/admin/projects (login ke baad, draft bhi) — save turant live
 ========================================== */
 
 class DataManager {
 
     constructor() {
         this.projects = [];
-        this.storageKey = "neerajvfx_cms_projects";
+        this.source = null;          // "kv" | "file"
+        this.oldStorageKey = "neerajvfx_cms_projects";   // purana localStorage (ab use nahi hota)
     }
 
-    /* Public pages (Home / Works / Project) hamesha live projects.json padhte hain,
-       taaki naya push kiya hua project har visitor ko turant dikhe.
-       Sirf Admin panel localStorage use karta hai (wahan aapki editing save hoti hai):
-       dataManager.loadProjects({ useLocal: true }) */
-    async loadProjects({ useLocal = false } = {}) {
-
-        if (useLocal) {
-            const saved = localStorage.getItem(this.storageKey);
-            if (saved) {
-                try {
-                    this.projects = JSON.parse(saved);
-                    return this.projects;
-                } catch (error) {
-                    console.error("Corrupt local data, loading from file instead:", error);
-                }
+    /* ---------- PUBLIC WEBSITE ---------- */
+    async loadProjects() {
+        try {
+            this.projects = await this.fetchJsonProjects(CMS_CONFIG.paths.api);
+        } catch (apiError) {
+            // API na mile (jaise simple local server) toh file se padho
+            try {
+                this.projects = await this.fetchJsonProjects(CMS_CONFIG.paths.projects);
+            } catch (fileError) {
+                console.error("Failed to load projects:", fileError);
+                this.projects = [];
             }
         }
-
-        try {
-            this.projects = await this.fetchProjectsFile();
-            if (useLocal) this.saveToLocal();
-        } catch (error) {
-            console.error("Failed to load projects.json:", error);
-            this.projects = [];
-        }
-
         return this.projects;
     }
 
-    /* projects.json ko server se fresh laata hai (browser ki purani copy nahi) */
-    async fetchProjectsFile() {
-        const response = await fetch(CMS_CONFIG.paths.projects, { cache: "no-cache" });
+    async fetchJsonProjects(url) {
+        const response = await fetch(url, { cache: "no-cache" });
         if (!response.ok) throw new Error("HTTP " + response.status);
         const data = await response.json();
-        return data.projects || [];
+        if (!Array.isArray(data.projects)) throw new Error("Invalid data");
+        return data.projects;
     }
 
-    /* Admin: localStorage ki editing hata kar live projects.json se dobara load karo */
-    async resetFromFile() {
-        this.projects = await this.fetchProjectsFile();
-        this.saveToLocal();
+    /* ---------- ADMIN (server) ---------- */
+    async adminRequest(path, { method = "GET", body } = {}) {
+        const options = { method, headers: {}, credentials: "same-origin", cache: "no-store" };
+        if (method !== "GET") {
+            options.headers["Content-Type"] = "application/json";
+            options.headers["X-Admin-Request"] = "1";
+            options.body = JSON.stringify(body || {});
+        }
+        const response = await fetch(path, options);
+        let data = null;
+        try { data = await response.json(); } catch (e) { /* not JSON */ }
+        if (!response.ok || !data) {
+            const err = new Error((data && data.message) || `Server error (HTTP ${response.status})`);
+            err.status = response.status;
+            err.code = data && data.error;
+            throw err;
+        }
+        return data;
+    }
+
+    async loadAdminProjects() {
+        const data = await this.adminRequest("/api/admin/projects");
+        this.projects = data.projects || [];
+        this.source = data.source;
+        try { localStorage.removeItem(this.oldStorageKey); } catch (e) { /* ignore */ }
         return this.projects;
     }
 
-    saveToLocal() {
-        localStorage.setItem(this.storageKey, JSON.stringify(this.projects));
+    /* Current list server par save — turant live */
+    async saveToServer(projects = this.projects) {
+        await this.adminRequest("/api/admin/projects", { method: "PUT", body: { projects } });
+        this.projects = projects;
+        this.source = "kv";
     }
 
+    /* ---------- HELPERS ---------- */
     getProjects() {
         return this.projects;
     }
@@ -80,31 +96,21 @@ class DataManager {
         return this.projects.some(p => p.slug === slug && p.id !== excludeId);
     }
 
-    addProject(project) {
-        project.id = "proj_" + Date.now();
-        if (!project.date) {
-            project.date = new Date().toISOString().split("T")[0];
-        }
-        if (!project.status) {
-            project.status = "draft";
-        }
-        this.projects.push(project);
-        this.saveToLocal();
-        return project;
+    /* Ye teen functions NAYI list banate hain (server par save adminManager karta hai).
+       Save fail ho toh purani list wapas aa jaati hai. */
+    withAddedProject(project) {
+        const item = { ...project, id: "proj_" + Date.now() };
+        if (!item.date) item.date = new Date().toISOString().split("T")[0];
+        if (!item.status) item.status = "draft";
+        return [...this.projects, item];
     }
 
-    updateProject(id, updatedData) {
-        const index = this.projects.findIndex(project => project.id === id);
-        if (index === -1) return false;
-
-        this.projects[index] = { ...this.projects[index], ...updatedData, id };
-        this.saveToLocal();
-        return true;
+    withUpdatedProject(id, updatedData) {
+        return this.projects.map(p => p.id === id ? { ...p, ...updatedData, id } : p);
     }
 
-    deleteProject(id) {
-        this.projects = this.projects.filter(project => project.id !== id);
-        this.saveToLocal();
+    withoutProject(id) {
+        return this.projects.filter(project => project.id !== id);
     }
 
     exportJSON() {
@@ -120,16 +126,11 @@ class DataManager {
         URL.revokeObjectURL(url);
     }
 
-    importJSON(fileText) {
-        try {
-            const data = JSON.parse(fileText);
-            this.projects = data.projects || [];
-            this.saveToLocal();
-            return true;
-        } catch (error) {
-            console.error("Invalid JSON file:", error);
-            return false;
-        }
+    /* Import: file padh kar list lautao (save adminManager karta hai) */
+    parseImport(fileText) {
+        const data = JSON.parse(fileText);
+        if (!data || !Array.isArray(data.projects)) throw new Error("projects list nahi mili");
+        return data.projects;
     }
 
 }
