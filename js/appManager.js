@@ -77,7 +77,7 @@ class AppManager {
             <div class="section-header">
                 <div class="section-tag">APPS</div>
                 <h2>Tools I <span>Built</span></h2>
-                <p>Free desktop apps I made. Pick one to see its features, get help or download it.</p>
+                <p>Apps and tools I have built. Pick one to see what it does and download it.</p>
             </div>
             ${apps.length ? `<div class="apps-grid">${cards}</div>` : `<p class="apps-message">No apps here yet.</p>`}`;
     }
@@ -113,17 +113,22 @@ class AppManager {
             ${panels.map(p => `<section class="app-panel" role="tabpanel" id="panel-${p.id}" aria-labelledby="tab-${p.id}">${p.html}</section>`).join("")}`;
 
         this.setupTabs(panels.map(p => p.id));
-        this.setupViewer(app);
+        this.setupSlider(app);
         this.loadLatestRelease(app);
     }
 
     overviewHtml(app) {
         const shots = (app.screenshots || []).map((src, i) => `
-            <button type="button" class="app-shot" data-index="${i}" aria-label="Open screenshot ${i + 1}">
-                <img src="${this.esc(src)}" alt="${this.esc(app.title)} screenshot ${i + 1}" loading="lazy">
+            <button type="button" class="app-slide" data-index="${i}">
+                <img src="${this.esc(src)}" alt="${this.esc(app.title)} screenshot ${i + 1}">
             </button>`).join("");
+        const arrows = (app.screenshots || []).length > 1
+            ? `<button type="button" class="slider-btn slider-prev" aria-label="Previous screenshot">${AppManager.ARROW_LEFT}</button>
+               <button type="button" class="slider-btn slider-next" aria-label="Next screenshot">${AppManager.ARROW_RIGHT}</button>` : "";
         return (app.overview ? `<p class="app-overview">${this.esc(app.overview)}</p>` : "")
-            + (shots ? `<h2>Screenshots</h2><div class="app-shots">${shots}</div>` : "");
+            + (shots ? `<h2>Screenshots</h2>
+                <div class="app-slider" role="group" aria-label="Screenshots">${shots}${arrows}</div>
+                <p class="slider-hint">Click the image to see it bigger</p>` : "");
     }
 
     featuresHtml(app) {
@@ -177,39 +182,88 @@ class AppManager {
         show(fromHash());
     }
 
-    /* Screenshot bada karke dekhna */
-    setupViewer(app) {
+    /* Screenshots: beech mein ek, dono side dhundhle, button se aage-peeche.
+       Beech wale par click = popup mein bada. */
+    setupSlider(app) {
         const shots = app.screenshots || [];
-        if (!shots.length) return;
+        const slider = this.root.querySelector(".app-slider");
+        if (!slider) return;
 
-        const viewer = document.createElement("dialog");
-        viewer.className = "app-viewer";
-        viewer.setAttribute("aria-label", "Screenshot");
-        viewer.innerHTML = `<img alt="">
-            <button type="button" class="viewer-close" aria-label="Close">×</button>
-            ${shots.length > 1 ? `<button type="button" class="viewer-prev" aria-label="Previous">‹</button>
-            <button type="button" class="viewer-next" aria-label="Next">›</button>` : ""}`;
-        this.root.appendChild(viewer);
+        const slides = [...slider.querySelectorAll(".app-slide")];
+        const wrap = (i) => (i + shots.length) % shots.length;
+        let index = 0;
+
+        const go = (i) => {
+            index = wrap(i);
+            slides.forEach((slide, n) => {
+                const place = n === index ? "center" : n === wrap(index + 1) ? "next" : n === wrap(index - 1) ? "prev" : "hidden";
+                slide.dataset.place = place;
+                slide.tabIndex = place === "center" ? 0 : -1;
+                slide.setAttribute("aria-hidden", place !== "center");
+            });
+        };
+
+        const viewer = this.createViewer(app, go);
+        slides.forEach((slide, n) => slide.addEventListener("click", () => {
+            if (n === index) viewer.open(index);
+            else go(n);
+        }));
+        slider.querySelector(".slider-prev")?.addEventListener("click", () => go(index - 1));
+        slider.querySelector(".slider-next")?.addEventListener("click", () => go(index + 1));
+        slider.addEventListener("keydown", (e) => {
+            const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+            if (!step) return;
+            go(index + step);
+            slides[index].focus({ preventScroll: true });
+        });
+        this.onSwipe(slider, (step) => go(index + step));
+        go(0);
+    }
+
+    /* Popup — band karne par slider usi screenshot par rehta hai */
+    createViewer(app, onClose) {
+        const shots = app.screenshots;
+        const dialog = document.createElement("dialog");
+        dialog.className = "app-viewer";
+        dialog.setAttribute("aria-label", "Screenshot");
+        dialog.innerHTML = `<img alt="">
+            <button type="button" class="slider-btn viewer-close" aria-label="Close">×</button>
+            ${shots.length > 1 ? `<button type="button" class="slider-btn slider-prev" aria-label="Previous screenshot">${AppManager.ARROW_LEFT}</button>
+            <button type="button" class="slider-btn slider-next" aria-label="Next screenshot">${AppManager.ARROW_RIGHT}</button>` : ""}`;
+        this.root.appendChild(dialog);
 
         let index = 0;
-        const img = viewer.querySelector("img");
+        const img = dialog.querySelector("img");
         const show = (i) => {
             index = (i + shots.length) % shots.length;
             img.src = shots[index];
             img.alt = `${app.title} screenshot ${index + 1}`;
         };
 
-        this.root.querySelectorAll(".app-shot").forEach(btn =>
-            btn.addEventListener("click", () => { show(Number(btn.dataset.index)); viewer.showModal(); }));
-        viewer.addEventListener("click", (e) => {
-            if (e.target.closest(".viewer-prev")) show(index - 1);
-            else if (e.target.closest(".viewer-next")) show(index + 1);
-            else viewer.close();
+        dialog.addEventListener("click", (e) => {
+            if (e.target.closest(".slider-prev")) show(index - 1);
+            else if (e.target.closest(".slider-next")) show(index + 1);
+            else if (e.target !== img) dialog.close();
         });
-        viewer.addEventListener("keydown", (e) => {
+        dialog.addEventListener("keydown", (e) => {
             if (e.key === "ArrowLeft") show(index - 1);
             if (e.key === "ArrowRight") show(index + 1);
         });
+        dialog.addEventListener("close", () => onClose(index));
+        this.onSwipe(dialog, (step) => show(index + step));
+        return { open: (i) => { show(i); dialog.showModal(); } };
+    }
+
+    /* Phone par ungli se left / right */
+    onSwipe(el, move) {
+        let x = null, y = null;
+        el.addEventListener("touchstart", (e) => { [x, y] = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : [null, null]; }, { passive: true });
+        el.addEventListener("touchend", (e) => {
+            if (x === null) return;
+            const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y;
+            x = null;
+            if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) move(dx < 0 ? 1 : -1);
+        }, { passive: true });
     }
 
     /* GitHub Releases wala link ho toh naya version, size aur link apne aap.
@@ -246,6 +300,9 @@ class AppManager {
         }
     }
 }
+
+AppManager.ARROW_LEFT = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`;
+AppManager.ARROW_RIGHT = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`;
 
 const appRoot = document.getElementById("app-root");
 if (appRoot) new AppManager(appRoot).init();
