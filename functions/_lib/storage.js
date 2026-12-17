@@ -17,9 +17,9 @@ export const STORAGE_ACCOUNTS = [
     {
         id: "content1",
         label: "Content Account 1",
-        accountId: "",          // Cloudflare Account ID (R2 overview page par milta hai)
-        bucket: "",             // R2 bucket ka naam
-        publicUrl: "",          // e.g. "https://pub-xxxxxxxx.r2.dev" (end mein / nahi)
+        accountId: "debf0a0a681b5bfc6348acbe7010a7e3",                 // Cloudflare Account ID
+        bucket: "neerajvfx-assets",                                     // R2 bucket ka naam
+        publicUrl: "https://pub-66ab9d6fa4d24e1cbadbe0b3f79ffa0c.r2.dev", // public link (end mein / nahi)
     },
     {
         id: "content2",
