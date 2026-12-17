@@ -564,6 +564,9 @@ body {
 }
 .backup-row small { color: #777; margin-left: 8px; }
 .backup-row .publish-btn { padding: 8px 16px; font-size: 13px; }
+.backup-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.backup-row .delete-backup-btn { background: #2a2a2a; color: #fff; }
+.backup-row .delete-backup-btn:hover { background: #3a3a3a; }
 
 .status-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
 .status-table th, .status-table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); vertical-align: top; }

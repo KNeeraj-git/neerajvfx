@@ -844,11 +844,30 @@ class AdminManager {
         container.innerHTML = backups.slice(0, 50).map(b => {
             const when = new Date(b.time).toLocaleString();
             const count = b.count != null ? `${b.count} projects` : "";
+            const key = b.key.replace(/"/g, "&quot;");
             return `<div class="backup-row">
                 <div><b>${when}</b> <small>${count}</small></div>
-                <button class="publish-btn restore-btn" data-key="${b.key.replace(/"/g, "&quot;")}">Restore</button>
+                <div class="backup-actions">
+                    <button class="publish-btn restore-btn" data-key="${key}">Restore</button>
+                    <button class="publish-btn delete-backup-btn" data-key="${key}" data-when="${when}">Delete</button>
+                </div>
             </div>`;
         }).join("");
+
+        container.querySelectorAll(".delete-backup-btn").forEach(btn => {
+            btn.addEventListener("click", async () => {
+                if (!confirm(`${btn.dataset.when} wala backup hamesha ke liye delete karein?\n\nIse wapas nahi la sakte. Website ka current data par koi asar nahi padega.`)) return;
+                btn.disabled = true;
+                try {
+                    await dataManager.adminRequest("/api/admin/backups", { method: "DELETE", body: { key: btn.dataset.key } });
+                } catch (err) {
+                    alert("Backup delete nahi hua: " + err.message);
+                    btn.disabled = false;
+                    return;
+                }
+                this.renderBackups();
+            });
+        });
 
         container.querySelectorAll(".restore-btn").forEach(btn => {
             btn.addEventListener("click", async () => {
