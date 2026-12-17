@@ -1,0 +1,119 @@
+<div class="page-header">
+    <h1 id="app-form-title">Add App</h1>
+    <p>App ka card aur page yahan se banta hai. App ki file GitHub par hi rehti hai, yahan sirf uska link.</p>
+</div>
+
+<form id="app-form" class="cms-form form-grid">
+
+    <!-- LEFT COLUMN -->
+    <div class="form-left">
+        <div class="form-group">
+            <label for="app-title">App Name</label>
+            <input type="text" id="app-title" placeholder="Example : Neeraj YT Downloader">
+        </div>
+
+        <div class="form-group">
+            <label for="app-slug">App Slug</label>
+            <input type="text" id="app-slug" placeholder="Example : neeraj-yt-downloader">
+            <small class="field-note">Page ka link: neerajvfx.com/app/<b id="app-slug-preview">...</b></small>
+        </div>
+
+        <div class="form-group">
+            <label for="app-tagline">Short Description</label>
+            <input type="text" id="app-tagline" maxlength="300" placeholder="Ek line mein app kya karta hai (card par dikhega)">
+        </div>
+
+        <div class="form-group">
+            <label for="app-overview">Overview</label>
+            <textarea id="app-overview" rows="6" placeholder="App ke baare mein thoda detail mein..."></textarea>
+        </div>
+
+        <div class="form-group storage-box">
+            <label for="app-download">Download Link</label>
+            <input type="url" id="app-download" placeholder="https://github.com/.../releases/download/v1.0/App.exe">
+            <small class="field-note">GitHub Releases mein file par right-click karke "Copy link address" karo aur yahan paste karo. File R2 mein upload nahi hoti.</small>
+            <div class="checkbox-group app-auto">
+                <label><input type="checkbox" id="app-auto"> GitHub se latest version apne aap lo</label>
+            </div>
+            <div class="upload-status" id="app-release-status"></div>
+            <div class="form-row app-version-row">
+                <div class="form-group">
+                    <label for="app-version">Version</label>
+                    <input type="text" id="app-version" placeholder="v1.0">
+                </div>
+                <div class="form-group">
+                    <label for="app-size">File Size</label>
+                    <input type="text" id="app-size" placeholder="106.9 MB">
+                </div>
+                <div class="form-group">
+                    <label for="app-date">Updated On</label>
+                    <input type="date" id="app-date">
+                </div>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Features Tab</label>
+            <div id="app-features"></div>
+            <button type="button" class="upload-btn add-row-btn" id="add-feature">+ Add Feature</button>
+        </div>
+
+        <div class="form-group">
+            <label>Support Tab: Questions</label>
+            <div id="app-faqs"></div>
+            <button type="button" class="upload-btn add-row-btn" id="add-faq">+ Add Question</button>
+        </div>
+
+        <div class="form-group">
+            <label for="app-support">"Report a problem" Link (optional)</label>
+            <input type="url" id="app-support" placeholder="https://github.com/.../issues">
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label for="app-platform">Platform</label>
+                <input type="text" id="app-platform" placeholder="Windows">
+            </div>
+            <div class="form-group">
+                <label for="app-status">Publish Status</label>
+                <select id="app-status">
+                    <option value="published">Published</option>
+                    <option value="draft">Draft</option>
+                </select>
+            </div>
+        </div>
+
+        <button type="button" id="save-app" class="publish-btn" style="margin-top: 10px;">Save App</button>
+    </div>
+
+    <!-- RIGHT COLUMN: sirf images -->
+    <div class="form-right">
+        <div class="form-group storage-box">
+            <label for="storage-account">Image Storage (R2 Account)</label>
+            <select id="storage-account"></select>
+            <small id="storage-note" class="storage-note"></small>
+        </div>
+
+        <div class="form-group">
+            <label for="app-icon">App Icon (square)</label>
+            <div class="app-icon-preview"><img id="app-icon-img" alt="" hidden><span id="app-icon-empty">No Icon</span></div>
+            <div class="input-with-btn">
+                <input type="text" id="app-icon" placeholder="Image link, ya Upload dabao">
+                <button type="button" class="upload-btn" id="upload-icon">Upload</button>
+            </div>
+            <div class="upload-status" id="icon-status"></div>
+        </div>
+
+        <div class="form-group">
+            <label for="app-shot-url">Screenshots</label>
+            <div id="app-shots" class="admin-shots"></div>
+            <button type="button" class="upload-btn add-row-btn" id="upload-shots">Upload Screenshots</button>
+            <div class="input-with-btn" style="margin-top:10px;">
+                <input type="text" id="app-shot-url" placeholder="Ya image link paste karo">
+                <button type="button" class="upload-btn" id="add-shot-url">Add</button>
+            </div>
+            <div class="upload-status" id="shots-status"></div>
+        </div>
+    </div>
+
+</form>

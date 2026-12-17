@@ -56,36 +56,41 @@ export function validateProjects(projects) {
     return null;
 }
 
-export async function writeProjects(context, projects, updatedBy) {
-    const { env } = context;
+/* KV mein list save karo — pehle purana data backup hota hai.
+   kind: { kvKey, backupPrefix, listName } (projects aur apps dono yahi use karte hain) */
+export async function saveListWithBackup(env, kind, list, updatedBy) {
     if (!env || !env.PROJECTS_KV) {
         const err = new Error("PROJECTS_KV binding is not configured");
         err.code = "kv_not_configured";
         throw err;
     }
-    const body = JSON.stringify({ projects, updatedAt: new Date().toISOString(), updatedBy });
+    const body = JSON.stringify({ [kind.listName]: list, updatedAt: new Date().toISOString(), updatedBy });
     if (body.length > MAX_BYTES) throw new Error("Data too large");
 
     // Purana data backup karo (agar hai)
-    const previous = await env.PROJECTS_KV.get(KV_KEY);
+    const previous = await env.PROJECTS_KV.get(kind.kvKey);
     if (previous) {
         let count = 0;
-        try { count = (JSON.parse(previous).projects || []).length; } catch (e) { /* ignore */ }
-        await env.PROJECTS_KV.put(`${BACKUP_PREFIX}${new Date().toISOString()}`, previous, {
+        try { count = (JSON.parse(previous)[kind.listName] || []).length; } catch (e) { /* ignore */ }
+        await env.PROJECTS_KV.put(`${kind.backupPrefix}${new Date().toISOString()}`, previous, {
             expirationTtl: BACKUP_TTL_SECONDS,
             metadata: { count },
         });
     }
-    await env.PROJECTS_KV.put(KV_KEY, body);
+    await env.PROJECTS_KV.put(kind.kvKey, body);
 }
 
-export async function listBackups(env) {
+export async function writeProjects(context, projects, updatedBy) {
+    await saveListWithBackup(context.env, { kvKey: KV_KEY, backupPrefix: BACKUP_PREFIX, listName: "projects" }, projects, updatedBy);
+}
+
+export async function listBackups(env, prefix = BACKUP_PREFIX) {
     if (!env || !env.PROJECTS_KV) return [];
     const out = [];
     let cursor;
     do {
-        const page = await env.PROJECTS_KV.list({ prefix: BACKUP_PREFIX, cursor });
-        out.push(...page.keys.map(k => ({ key: k.name, time: k.name.slice(BACKUP_PREFIX.length), count: k.metadata ? k.metadata.count : null })));
+        const page = await env.PROJECTS_KV.list({ prefix, cursor });
+        out.push(...page.keys.map(k => ({ key: k.name, time: k.name.slice(prefix.length), count: k.metadata ? k.metadata.count : null })));
         cursor = page.list_complete ? null : page.cursor;
     } while (cursor);
     return out.sort((a, b) => b.time.localeCompare(a.time));

@@ -1,0 +1,114 @@
+{
+  "apps": [
+    {
+      "id": "app_neeraj_yt_downloader",
+      "title": "Neeraj YT Downloader",
+      "slug": "neeraj-yt-downloader",
+      "tagline": "Download videos, audio, subtitles and thumbnails from YouTube. Free, and no installation needed.",
+      "overview": "Neeraj YT Downloader is a free, portable Windows app for saving YouTube videos and thumbnails. Download the file, run it and start. There is nothing to install.\n\nPick the quality, audio languages and subtitles you want, choose videos from a playlist, and pause or resume downloads whenever you need.",
+      "platform": "Windows",
+      "status": "published",
+      "icon": "/assets/apps/neeraj-yt-downloader/icon.webp",
+      "screenshots": [
+        "/assets/apps/neeraj-yt-downloader/screenshot-1.webp",
+        "/assets/apps/neeraj-yt-downloader/screenshot-2.webp",
+        "/assets/apps/neeraj-yt-downloader/screenshot-3.webp",
+        "/assets/apps/neeraj-yt-downloader/screenshot-4.webp",
+        "/assets/apps/neeraj-yt-downloader/screenshot-5.webp",
+        "/assets/apps/neeraj-yt-downloader/screenshot-6.webp"
+      ],
+      "downloadUrl": "https://github.com/KNeeraj-git/YT-Downloader-Config/releases/download/v1.0/Neeraj.YT.Downloader.exe",
+      "autoUpdate": true,
+      "version": "v1.0",
+      "size": "106.9 MB",
+      "date": "2026-04-07",
+      "supportUrl": "https://github.com/KNeeraj-git/YT-Downloader-Config/issues",
+      "features": [
+        {
+          "title": "Video downloading",
+          "points": [
+            "MP4, MKV and WEBM formats",
+            "All resolutions from 144p to 8K",
+            "Picks the best video and audio combination automatically"
+          ]
+        },
+        {
+          "title": "Audio extraction",
+          "points": [
+            "Convert any video to MP3",
+            "Bitrates from 128 to 320 kbps",
+            "Song details are saved inside the file"
+          ]
+        },
+        {
+          "title": "Multi-audio support",
+          "points": [
+            "Save several audio languages in a single file",
+            "Finds all available audio tracks automatically"
+          ]
+        },
+        {
+          "title": "Subtitles",
+          "points": [
+            "Works with original and auto-generated subtitles",
+            "Put subtitles inside the video or save them as .srt files"
+          ]
+        },
+        {
+          "title": "Playlists",
+          "points": [
+            "Download a full playlist or only the videos you select",
+            "Skips private and unavailable videos"
+          ]
+        },
+        {
+          "title": "Download manager",
+          "points": [
+            "Queue several downloads",
+            "Pause, resume or cancel at any time",
+            "Shows live speed, file size and time left"
+          ]
+        },
+        {
+          "title": "Thumbnail downloader",
+          "points": [
+            "See the thumbnail before you download",
+            "Save it in the highest quality available"
+          ]
+        },
+        {
+          "title": "History",
+          "points": [
+            "Keeps a list of completed and failed downloads",
+            "Restart an old download with one click"
+          ]
+        },
+        {
+          "title": "Portable",
+          "points": [
+            "No installation needed",
+            "Run it straight after download"
+          ]
+        }
+      ],
+      "faqs": [
+        {
+          "question": "Windows SmartScreen is blocking the app. Why?",
+          "answer": "This is an independent app without a paid digital certificate, so Windows may show it as an \"Unknown Publisher\". Click \"More info\" and then \"Run anyway\" to start it."
+        },
+        {
+          "question": "Where are my downloads saved?",
+          "answer": "In your computer's Downloads folder. You can change the folder any time from the New Download tab."
+        },
+        {
+          "question": "Is it really free?",
+          "answer": "Yes. There are no subscription fees, locked features or ads."
+        },
+        {
+          "question": "My download stopped midway. Do I have to start again?",
+          "answer": "No. Click resume and it continues from where it stopped."
+        }
+      ]
+    }
+  ]
+}

@@ -1694,6 +1694,11 @@ button {
         display: none !important;
     }
 
+    /* Mobile par ek baar mein sirf 2 page dikhte hain */
+    .nav-links .nav-hide-mobile {
+        display: none !important;
+    }
+
     .nav-links a:not(.active) {
         display: inline-flex !important;
         align-items: center;

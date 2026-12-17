@@ -116,6 +116,7 @@ class AdminManager {
                         this.searchTerm = "";
                         this.loadPage("admin/all-projects.html");
                         break;
+                    case "Apps": this.loadPage("admin/apps.html"); break;
                     case "Import / Export": this.loadPage("admin/import-export.html"); break;
                     case "Settings": this.loadPage("admin/settings.html"); break;
                 }
@@ -169,6 +170,10 @@ class AdminManager {
                 this.prefillProjectForm(this.editingProjectId);
             }
         }
+        // Apps section: js/appsAdmin.js
+        if (this.currentPage.includes("admin/apps.html")) appsAdmin.renderList();
+        if (this.currentPage.includes("app-form")) appsAdmin.setupForm();
+
         if (this.currentPage.includes("dashboard")) {
             this.updateDashboard();
         }
@@ -452,13 +457,15 @@ class AdminManager {
         return map[ext] || file.type || "application/octet-stream";
     }
 
-    pickFiles({ accept = "", folder = false } = {}) {
+    pickFiles({ accept = "", folder = false, multiple = false } = {}) {
         return new Promise((resolve) => {
             const input = document.createElement("input");
             input.type = "file";
             if (accept) input.accept = accept;
+            if (multiple) input.multiple = true;
             if (folder) { input.webkitdirectory = true; input.multiple = true; }
             input.onchange = () => resolve([...input.files]);
+            input.oncancel = () => resolve([]);
             input.click();
         });
     }
@@ -865,7 +872,7 @@ class AdminManager {
 
         container.innerHTML = backups.slice(0, 50).map(b => {
             const when = new Date(b.time).toLocaleString();
-            const count = b.count != null ? `${b.count} projects` : "";
+            const count = b.count != null ? `${b.count} ${b.type === "apps" ? "apps" : "projects"}` : "";
             const key = b.key.replace(/"/g, "&quot;");
             return `<div class="backup-row">
                 <div><b>${when}</b> <small>${count}</small></div>
@@ -902,6 +909,7 @@ class AdminManager {
                 try {
                     await dataManager.adminRequest("/api/admin/backups", { method: "POST", body: { key: btn.dataset.key } });
                     await dataManager.loadAdminProjects();
+                    appsAdmin.apps = null;      // apps list bhi dobara server se aaye
                 } catch (err) {
                     alert("Restore nahi hua: " + err.message);
                     btn.disabled = false;

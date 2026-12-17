@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<!-- Ye page menu, sitemap aur Google mein nahi dikhta — sirf link (/app) se khulta hai.
+     /app/<slug> par functions/app/[slug].js title aur preview badal deta hai. -->
+<title>Apps | Neeraj VFX</title>
+<meta name="description" content="Free desktop apps and tools made by Neeraj Kumar.">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://neerajvfx.com/app">
+
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://neerajvfx.com/app">
+<meta property="og:title" content="Apps | Neeraj VFX">
+<meta property="og:description" content="Free desktop apps and tools made by Neeraj Kumar.">
+<meta property="og:image" content="https://neerajvfx.com/assets/logos/social_preview.webp">
+
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/apps.css">
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-GQKM7FC5BE"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-GQKM7FC5BE');
+</script>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="nav-inner">
+    <a href="/" class="logo">NEERAJ <span>VFX</span></a>
+    <ul class="nav-links">
+      <li><a href="/">Home</a></li>
+      <li><a href="/works">Works</a></li>
+      <li class="nav-hide-mobile"><a href="/about">About</a></li>
+    </ul>
+    <div class="hamburger"><span></span><span></span><span></span></div>
+  </div>
+</nav>
+
+<main id="app-root" class="apps-page" aria-live="polite">
+  <p class="apps-message">Loading...</p>
+</main>
+
+<footer class="footer">
+  © 2026 Neeraj VFX. All rights reserved.
+</footer>
+
+<script src="/js/appManager.js"></script>
+<script src="/js/script.js"></script>
+</body>
+</html>
