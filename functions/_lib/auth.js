@@ -19,6 +19,16 @@
   localhost / 127.0.0.1 par kaam karta hai, live site par kabhi nahi.
 */
 
+/* Default settings (secret nahi hain — Cloudflare variables inhe badal sakte hain) */
+const DEFAULTS = {
+    team: "summer-frog-e146.cloudflareaccess.com",
+    audiences: [
+        "94cafb7b1915569e169628ac1901c6d8b252ee34bcc91670a373e832c1740a7d", // NeerajVFX Admin (neerajvfx.com)
+        "f17f615d1788691a00c981e51ebbaeba7bd1e794215472e4caf414cd95e7bfe8", // Preview links (*.neerajvfx.pages.dev)
+    ],
+    emails: ["neerajbairwa18@gmail.com"],
+};
+
 const certCache = { team: null, keys: [], fetchedAt: 0 };
 const CERT_TTL_MS = 60 * 60 * 1000;
 
@@ -108,9 +118,9 @@ export async function requireAdmin(context) {
         return { email: "local-dev@localhost", dev: true };
     }
 
-    const team = String(env.ACCESS_TEAM_DOMAIN || "").replace(/^https?:\/\//, "").replace(/\/+$/, "");
-    const audiences = splitList(env.ACCESS_AUD);
-    const allowedEmails = splitList(env.ADMIN_EMAILS).map(e => e.toLowerCase());
+    const team = String(env.ACCESS_TEAM_DOMAIN || DEFAULTS.team).replace(/^https?:\/\//, "").replace(/\/+$/, "");
+    const audiences = env.ACCESS_AUD ? splitList(env.ACCESS_AUD) : DEFAULTS.audiences;
+    const allowedEmails = (env.ADMIN_EMAILS ? splitList(env.ADMIN_EMAILS) : DEFAULTS.emails).map(e => e.toLowerCase());
 
     if (!team || audiences.length === 0 || allowedEmails.length === 0) {
         return jsonError(503, "security_not_configured",
