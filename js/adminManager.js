@@ -824,6 +824,25 @@ class AdminManager {
         }
     }
 
+    /*
+      Cloudflare KV ki list ko kisi delete ki khabar duniya bhar mein pahunchne mein
+      ~1 minute lagta hai. Isliye jo backup abhi delete kiya, use yahan yaad rakhte hain
+      (10 min tak) aur list mein dobara nahi dikhate — chahe server ki list purani ho.
+    */
+    deletedBackups() {
+        let map = {};
+        try { map = JSON.parse(sessionStorage.getItem("neerajvfx_deleted_backups") || "{}") || {}; } catch (e) { map = {}; }
+        const cutoff = Date.now() - 10 * 60 * 1000;
+        Object.keys(map).forEach(k => { if (map[k] < cutoff) delete map[k]; });
+        return map;
+    }
+
+    rememberDeletedBackup(key) {
+        const map = this.deletedBackups();
+        map[key] = Date.now();
+        try { sessionStorage.setItem("neerajvfx_deleted_backups", JSON.stringify(map)); } catch (e) { /* ignore */ }
+    }
+
     async renderBackups() {
         const container = document.getElementById("backups-list");
         if (!container) return;
@@ -836,8 +855,11 @@ class AdminManager {
             container.innerHTML = `<p>Backups load nahi hue: ${err.message}</p>`;
             return;
         }
+        const deleted = this.deletedBackups();
+        backups = backups.filter(b => !deleted[b.key]);
+        const emptyMessage = `<p>Abhi koi backup nahi hai. Har save ke saath purana data yahan apne aap aa jayega.</p>`;
         if (backups.length === 0) {
-            container.innerHTML = `<p>Abhi koi backup nahi hai. Har save ke saath purana data yahan apne aap aa jayega.</p>`;
+            container.innerHTML = emptyMessage;
             return;
         }
 
@@ -865,7 +887,11 @@ class AdminManager {
                     btn.disabled = false;
                     return;
                 }
-                this.renderBackups();
+                // Server se list dobara mangne ke bajaye row ko turant hata do
+                this.rememberDeletedBackup(btn.dataset.key);
+                const row = btn.closest(".backup-row");
+                if (row) row.remove();
+                if (!container.querySelector(".backup-row")) container.innerHTML = emptyMessage;
             });
         });
 
